@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin – Juntos pelo Marcelo</title>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+[hidden]{display:none!important}
+body{margin:0;background:#071330;font-family:Montserrat,sans-serif;color:#fff}
+.wrap{max-width:1000px;margin:0 auto;padding:40px 24px 80px;display:flex;flex-direction:column;gap:24px}
+.btn{min-height:46px;padding:0 22px;border-radius:999px;border:1px solid #E3C276;background:transparent;color:#E3C276;font-family:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.btn.ouro{border:0;background:linear-gradient(180deg,#F0D48E,#D4AB55);color:#0A1734;font-weight:700}
+.btn.cinza{border-color:#8FA3C8;color:#DCE4F3}
+.btn:disabled{opacity:.5;cursor:wait}
+.aba[aria-selected=true]{background:#E3C276;color:#0A1734}
+.card{display:flex;flex-wrap:wrap;align-items:center;gap:18px;padding:18px 22px;border-radius:20px;background:#0B1D42;border:1px solid rgba(227,194,118,.3)}
+.card img{flex:none;width:76px;height:76px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #E3C276}
+.info{flex:1 1 240px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.acoes{display:flex;gap:10px;flex-wrap:wrap}
+.campo{display:flex;flex-direction:column;gap:6px;font-size:12px;letter-spacing:.25em;color:#E3C276}
+.campo input{min-height:48px;border-radius:12px;border:1px solid #3A5488;background:#0B1D42;color:#fff;padding:0 14px;font-size:16px;letter-spacing:0;font-family:inherit}
+.vazio{margin:20px 0;text-align:center;font-size:16px;color:#9FB2D6}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px">
+<div><span style="font-family:'Great Vibes',cursive;font-size:36px">Juntos pelo Marcelo</span><span style="margin-left:14px;font-size:12px;letter-spacing:.35em;color:#E3C276">ÁREA DE ADMIN</span></div>
+<button id="sair" class="btn cinza" hidden>Sair</button>
+</div>
+
+<!-- LOGIN -->
+<section id="tela-login" hidden style="max-width:420px;width:100%;margin:40px auto 0;display:flex;flex-direction:column;gap:18px">
+<h1 id="login-titulo" style="margin:0;font-size:24px;font-weight:600">Entrar</h1>
+<form id="form-login" style="display:flex;flex-direction:column;gap:16px">
+<label class="campo">E-MAIL<input type="email" name="email" required autocomplete="username"></label>
+<label class="campo">SENHA<input type="password" name="senha" required minlength="8" autocomplete="current-password"></label>
+<button class="btn ouro" type="submit" id="login-botao">Entrar</button>
+</form>
+<button id="alternar" class="btn" style="border:0;min-height:44px">Primeiro acesso? Criar minha conta</button>
+<p id="login-aviso" role="status" style="margin:0;font-size:15px;line-height:1.6;color:#E3C276"></p>
+</section>
+
+<!-- SEM PERMISSÃO -->
+<section id="tela-espera" hidden style="margin:40px auto 0;max-width:560px;text-align:center;font-size:17px;line-height:1.7;color:#DCE4F3">
+<p>Sua conta foi criada, mas o acesso ao admin ainda não foi liberado.</p>
+<p>Avise a organização da campanha para liberar o e-mail <strong id="email-espera" style="color:#E3C276"></strong>. Depois é só atualizar esta página.</p>
+</section>
+
+<!-- PAINEL -->
+<section id="tela-painel" hidden style="display:flex;flex-direction:column;gap:20px">
+<div role="tablist" style="display:flex;flex-wrap:wrap;gap:10px">
+<button class="btn aba" role="tab" data-aba="pendente" aria-selected="true">Aguardando aprovação <span id="n-pendente"></span></button>
+<button class="btn aba" role="tab" data-aba="aprovado" aria-selected="false">Na faixa do site <span id="n-aprovado"></span></button>
+<button class="btn aba" role="tab" data-aba="recados" aria-selected="false">Todos os recadinhos <span id="n-recados"></span></button>
+</div>
+<div id="conteudo" style="display:flex;flex-direction:column;gap:12px"></div>
+</section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/assets/config.js"></script>
+<script>
+(function () {
+  const sb = window.supabase.createClient(JPM.url, JPM.key);
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => { const d = document.createElement('div'); d.textContent = t || ''; return d.innerHTML; };
+  const data = (s) => new Date(s).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  let criando = false, aba = 'pendente', irmaos = [], recados = [];
+
+  function mostrar(tela) { ['tela-login', 'tela-espera', 'tela-painel'].forEach((t) => { $(t).hidden = t !== tela; }); $('sair').hidden = tela === 'tela-login'; }
+
+  async function iniciar() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { mostrar('tela-login'); return; }
+    const { data: admin } = await sb.rpc('is_admin');
+    if (!admin) { $('email-espera').textContent = session.user.email; mostrar('tela-espera'); return; }
+    mostrar('tela-painel'); carregar();
+  }
+
+  $('alternar').addEventListener('click', () => {
+    criando = !criando;
+    $('login-titulo').textContent = criando ? 'Criar minha conta' : 'Entrar';
+    $('login-botao').textContent = criando ? 'Criar conta' : 'Entrar';
+    $('alternar').textContent = criando ? 'Já tenho conta. Entrar' : 'Primeiro acesso? Criar minha conta';
+    $('login-aviso').textContent = '';
+  });
+
+  $('form-login').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target, email = f.email.value.trim(), senha = f.senha.value;
+    $('login-botao').disabled = true; $('login-aviso').textContent = '';
+    const r = criando ? await sb.auth.signUp({ email, password: senha }) : await sb.auth.signInWithPassword({ email, password: senha });
+    $('login-botao').disabled = false;
+    if (r.error) {
+      $('login-aviso').textContent = /confirm/i.test(r.error.message) ? 'Seu e-mail ainda não foi confirmado. Avise a organização da campanha.' : (criando ? 'Não foi possível criar a conta. Confira o e-mail e use uma senha com pelo menos 8 caracteres.' : 'E-mail ou senha incorretos.');
+      return;
+    }
+    if (criando && !r.data.session) {
+      $('login-aviso').textContent = 'Conta criada! Avise a organização da campanha para liberar seu acesso. Depois, entre com seu e-mail e senha.';
+      return;
+    }
+    iniciar();
+  });
+
+  $('sair').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+
+  document.querySelectorAll('.aba').forEach((b) => b.addEventListener('click', () => {
+    aba = b.dataset.aba;
+    document.querySelectorAll('.aba').forEach((x) => x.setAttribute('aria-selected', x === b));
+    desenhar();
+  }));
+
+  async function carregar() {
+    const [a, b] = await Promise.all([
+      sb.from('irmaos').select('*').in('status', ['pendente', 'aprovado']).order('criado_em', { ascending: false }),
+      sb.from('recados').select('*').order('criado_em', { ascending: false }).limit(1000)
+    ]);
+    irmaos = a.data || []; recados = b.data || [];
+    $('n-pendente').textContent = '(' + irmaos.filter((x) => x.status === 'pendente').length + ')';
+    $('n-aprovado').textContent = '(' + irmaos.filter((x) => x.status === 'aprovado').length + ')';
+    $('n-recados').textContent = '(' + recados.length + ')';
+    desenhar();
+  }
+
+  function foto(p) { return sb.storage.from(JPM.bucket).getPublicUrl(p).data.publicUrl; }
+
+  function desenhar() {
+    const c = $('conteudo');
+    if (aba === 'recados') {
+      if (!recados.length) { c.innerHTML = '<p class="vazio">Nenhum recadinho ainda.</p>'; return; }
+      c.innerHTML = '<p style="margin:0;font-size:14px;color:#9FB2D6">Aqui aparecem todos os recadinhos, inclusive os que a pessoa não liberou para o mural. Use “Ocultar” para tirar um recado do mural.</p>' +
+        recados.map((r) => '<div class="card"><div class="info"><span style="font-size:16px;line-height:1.5;color:#E6ECF7">' + esc(r.recado) + '</span>' +
+          '<span style="font-size:13px;color:#E3C276">' + esc(r.nome) + (r.cidade ? ' · ' + esc(r.cidade) : '') + ' <span style="color:#8FA3C8">· ' + data(r.criado_em) + '</span></span>' +
+          '<span>' + (r.oculto ? '<span class="tag" style="background:#5A2F2F">Oculto</span>' : r.publico ? '<span class="tag" style="background:#2F6B5A">No mural</span>' : '<span class="tag" style="background:#3D3D8F">Só para o Marcelo</span>') + '</span></div>' +
+          (r.publico ? '<div class="acoes"><button class="btn cinza" data-recado="' + r.id + '" data-oculto="' + (!r.oculto) + '">' + (r.oculto ? 'Mostrar no mural' : 'Ocultar') + '</button></div>' : '') + '</div>').join('');
+      c.querySelectorAll('[data-recado]').forEach((b) => b.addEventListener('click', async () => {
+        b.disabled = true; await sb.from('recados').update({ oculto: b.dataset.oculto === 'true' }).eq('id', b.dataset.recado); carregar();
+      }));
+      return;
+    }
+    const lista = irmaos.filter((x) => x.status === aba);
+    if (!lista.length) { c.innerHTML = '<p class="vazio">' + (aba === 'pendente' ? 'Ninguém aguardando aprovação.' : 'Ninguém na faixa ainda.') + '</p>'; return; }
+    c.innerHTML = lista.map((p) => '<div class="card"><img src="' + foto(p.foto_path) + '" alt=""><div class="info">' +
+      '<strong style="font-size:18px">' + esc(p.nome) + '</strong>' +
+      (p.instagram ? '<a href="https://instagram.com/' + encodeURIComponent(p.instagram) + '" target="_blank" rel="noopener" style="font-size:14px;color:#E3C276">@' + esc(p.instagram) + '</a>' : '') +
+      (p.mensagem ? '<span style="font-size:14px;color:#C9D3E6;font-style:italic">“' + esc(p.mensagem) + '”</span>' : '') +
+      '<span style="font-size:12px;color:#8FA3C8">Autorizou o uso da imagem · ' + data(p.criado_em) + '</span></div><div class="acoes">' +
+      (aba === 'pendente'
+        ? '<button class="btn cinza" data-id="' + p.id + '" data-st="recusado">Recusar</button><button class="btn ouro" data-id="' + p.id + '" data-st="aprovado">Aprovar</button>'
+        : '<button class="btn cinza" data-id="' + p.id + '" data-st="recusado">Tirar da faixa</button>') + '</div></div>').join('');
+    c.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      await sb.from('irmaos').update({ status: b.dataset.st, decidido_em: new Date().toISOString() }).eq('id', b.dataset.id);
+      carregar();
+    }));
+  }
+
+  iniciar();
+})();
+</script>
+</body>
+</html>

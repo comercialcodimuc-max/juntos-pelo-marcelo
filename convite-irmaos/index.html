@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Irmãos de missão – Entre na corrente</title>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Montserrat:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+<style>
+[hidden]{display:none!important}
+body{margin:0;background:#050E22;font-family:Montserrat,sans-serif;color:#fff}
+a{color:#E3C276}
+input,textarea{font-family:inherit}
+input::placeholder,textarea::placeholder{color:#7F93BA}
+.campo{display:flex;flex-direction:column;gap:6px;font-size:12px;letter-spacing:.3em;color:#E3C276}
+.campo input,.campo textarea{min-height:46px;border:0;border-bottom:1px solid rgba(227,194,118,.6);background:transparent;color:#fff;padding:0 2px;font-size:17px;letter-spacing:0}
+.campo textarea{padding:10px 2px;resize:vertical}
+#foto-label{position:relative;flex:none;width:150px;height:150px;border-radius:50%;border:2px dashed rgba(227,194,118,.7);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#E3C276;font-size:13px;letter-spacing:.15em;text-align:center;cursor:pointer;background:rgba(16,41,92,.5);overflow:hidden}
+#foto-label:focus-within{outline:2px solid #E3C276;outline-offset:3px}
+#foto-preview{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#foto{position:absolute;width:1px;height:1px;opacity:0}
+.botao{min-height:56px;padding:0 44px;border:0;border-radius:999px;background:linear-gradient(180deg,#F0D48E,#D4AB55);color:#0A1734;font-family:Montserrat,sans-serif;font-weight:700;font-size:16px;cursor:pointer;box-shadow:0 10px 30px rgba(227,194,118,.25)}
+.botao:disabled{opacity:.6;cursor:wait}
+@media (max-width:700px){h1{font-size:72px!important}form{padding:28px!important}}
+</style>
+</head>
+<body>
+<div style="min-height:100vh;background:radial-gradient(ellipse 45% 40% at 50% 30%,rgba(232,176,86,.16) 0%,rgba(232,176,86,0) 70%),radial-gradient(ellipse 70% 60% at 50% 25%,#10295C 0%,#071533 45%,#050E22 80%);padding:48px 24px 96px;box-sizing:border-box">
+<div style="max-width:760px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center">
+<span style="font-family:'Great Vibes',cursive;font-size:38px">Juntos pelo Marcelo</span>
+<p style="margin:28px 0 0;font-size:13px;letter-spacing:.5em;color:#E3C276;font-weight:500">PARA MINISTÉRIOS E CANTORES</p>
+<h1 style="margin:0;font-family:'Great Vibes',cursive;font-weight:400;font-size:104px;line-height:1">Entre na <span style="color:#E3C276">corrente</span></h1>
+<p style="margin:0;font-family:'Playfair Display',serif;font-style:italic;font-size:22px;line-height:1.5;color:#DCE4F3;max-width:600px">Você foi convidado para fazer parte desta corrente! Envie sua foto e apareça na faixa “Irmãos de missão que estão juntos”, no site da campanha.</p>
+
+<form id="form" style="margin-top:20px;width:100%;box-sizing:border-box;padding:44px;border-radius:32px;background:rgba(5,14,34,.75);box-shadow:inset 0 0 0 1px rgba(227,194,118,.5);display:flex;flex-direction:column;gap:24px;text-align:left">
+<div style="display:flex;flex-wrap:wrap;gap:28px;align-items:center;justify-content:center">
+<label id="foto-label">
+<img id="foto-preview" alt="">
+<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#E3C276" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-2.5h6L17 7h3v12H4z"></path><circle cx="12" cy="13" r="3.6"></circle></svg>
+SUA FOTO
+<input type="file" id="foto" name="foto" accept="image/*" required>
+</label>
+<div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:20px">
+<label class="campo">SEU NOME OU DO SEU MINISTÉRIO<input name="nome" required maxlength="80" placeholder="Como você é conhecido"></label>
+<label class="campo">INSTAGRAM<input name="instagram" maxlength="60" placeholder="@seuperfil"></label>
+</div>
+</div>
+<label class="campo">UMA PALAVRA PARA O MARCELO (OPCIONAL)<textarea name="mensagem" rows="2" maxlength="300" placeholder="Escreva uma mensagem curta"></textarea></label>
+<label style="display:flex;align-items:flex-start;gap:14px;font-size:15px;line-height:1.55;color:#D6DEEE"><input type="checkbox" name="autorizo" required style="flex:none;margin-top:3px;width:20px;height:20px;accent-color:#E3C276">Autorizo o uso da minha foto e do meu nome no site da campanha Juntos pelo Marcelo e confirmo que apoio esta corrente.</label>
+<button type="submit" class="botao" style="align-self:center">Quero estar junto</button>
+<p id="aviso" role="status" style="margin:0;text-align:center;font-size:16px;line-height:1.6;color:#E3C276"></p>
+<p style="margin:0;text-align:center;font-size:13px;line-height:1.6;color:#9FB2D6">Sua foto aparece no site depois que a organização da campanha confirmar o cadastro.</p>
+</form>
+</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/assets/config.js"></script>
+<script>
+(function () {
+  const sb = window.supabase.createClient(JPM.url, JPM.key);
+  const input = document.getElementById('foto'), prev = document.getElementById('foto-preview');
+  const form = document.getElementById('form'), aviso = document.getElementById('aviso');
+  let blob = null;
+
+  function quadrado(file) {
+    return new Promise((ok, falha) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const lado = Math.min(img.naturalWidth, img.naturalHeight), T = Math.min(600, lado);
+        const c = document.createElement('canvas'); c.width = c.height = T;
+        c.getContext('2d').drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, T, T);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => b ? ok(b) : falha(), 'image/jpeg', 0.88);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); falha(); };
+      img.src = url;
+    });
+  }
+
+  input.addEventListener('change', async () => {
+    blob = null; aviso.textContent = '';
+    const f = input.files[0]; if (!f) return;
+    try {
+      blob = await quadrado(f);
+      prev.src = URL.createObjectURL(blob); prev.style.display = 'block';
+    } catch (e) {
+      aviso.textContent = 'Não consegui abrir essa foto. Tente uma foto em JPG ou PNG.';
+    }
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!blob) { aviso.textContent = 'Escolha uma foto para continuar.'; return; }
+    const btn = form.querySelector('button'); btn.disabled = true; btn.textContent = 'Enviando…'; aviso.textContent = '';
+    const caminho = crypto.randomUUID() + '.jpg';
+    const up = await sb.storage.from(JPM.bucket).upload(caminho, blob, { contentType: 'image/jpeg' });
+    if (up.error) { btn.disabled = false; btn.textContent = 'Quero estar junto'; aviso.textContent = 'Não foi possível enviar a foto agora. Tente de novo em instantes.'; return; }
+    const { error } = await sb.from('irmaos').insert({
+      nome: form.nome.value.trim(), instagram: form.instagram.value.trim().replace(/^@/, '') || null,
+      mensagem: form.mensagem.value.trim() || null, foto_path: caminho, autorizou: form.autorizo.checked
+    });
+    if (error) { btn.disabled = false; btn.textContent = 'Quero estar junto'; aviso.textContent = 'Não foi possível concluir o cadastro. Tente de novo em instantes.'; return; }
+    form.innerHTML = '<div style="text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center">' +
+      '<img src="' + prev.src + '" alt="" style="width:120px;height:120px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 3px #050E22,0 0 0 5px #E3C276">' +
+      '<p style="margin:0;font-family:\'Great Vibes\',cursive;font-size:48px;color:#E3C276">Obrigado por estar junto!</p>' +
+      '<p style="margin:0;font-size:17px;line-height:1.6;color:#DCE4F3">Recebemos seu cadastro. Sua foto aparece no site assim que a organização confirmar.</p></div>';
+  });
+})();
+</script>
+</body>
+</html>

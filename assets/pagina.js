@@ -1,0 +1,109 @@
+(function () {
+  const sb = window.supabase.createClient(JPM.url, JPM.key);
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => { const d = document.createElement('div'); d.textContent = t || ''; return d.innerHTML; };
+  const celular = window.matchMedia('(max-width: 700px)');
+  const semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* ---------- Copiar chave PIX ---------- */
+  $('copiar').addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText('juntospelomarcelo@gmail.com'); }
+    catch (err) {
+      const t = document.createElement('textarea'); t.value = 'juntospelomarcelo@gmail.com';
+      document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (x) {} t.remove();
+    }
+    b.textContent = 'Chave copiada!'; setTimeout(() => { b.textContent = 'Copiar chave'; }, 2500);
+  });
+
+  /* ---------- Irmãos de missão ---------- */
+  async function carregarIrmaos() {
+    const sec = $('artistas'), faixa = $('irmaos-faixa');
+    const { data, error } = await sb.from('irmaos').select('id,nome,instagram,foto_path').eq('status', 'aprovado').order('decidido_em', { ascending: true });
+    if (error || !data || !data.length) { sec.style.display = 'none'; return; }
+    sec.style.display = '';
+    const item = (p) => {
+      const foto = sb.storage.from(JPM.bucket).getPublicUrl(p.foto_path).data.publicUrl;
+      const insta = (p.instagram || '').replace(/^@/, '');
+      const link = insta ? 'https://instagram.com/' + encodeURIComponent(insta) : null;
+      const inner = '<img src="' + foto + '" alt="' + esc(p.nome) + '" loading="lazy" style="width:96px;height:96px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #050E22,0 0 0 3.5px #E3C276">' +
+        '<span style="font-size:13px;font-weight:600;color:#FFFFFF;text-align:center;line-height:1.3">' + esc(p.nome) + '</span>' +
+        (insta ? '<span style="margin-top:-6px;font-size:12px;color:#9FB2D6">@' + esc(insta) + '</span>' : '');
+      const st = 'flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:10px;width:130px;text-decoration:none';
+      return link ? '<a href="' + link + '" target="_blank" rel="noopener" style="' + st + '">' + inner + '</a>' : '<div style="' + st + '">' + inner + '</div>';
+    };
+    const html = data.map(item).join('');
+    const cabe = Math.floor(faixa.parentElement.clientWidth / 158);
+    if (data.length <= cabe || semMovimento.matches) {
+      faixa.className = '';
+      faixa.style.cssText = 'display:flex;gap:28px;padding:6px 0;justify-content:' + (data.length <= cabe ? 'center' : 'flex-start') + ';overflow-x:auto;scrollbar-width:none';
+      faixa.innerHTML = html;
+    } else {
+      faixa.className = 'rolando';
+      faixa.style.cssText = 'display:flex;gap:28px;padding:6px 0;width:max-content;animation-duration:' + Math.max(25, data.length * 4) + 's';
+      faixa.innerHTML = html + html.replace(/<(a|div) /g, '<$1 aria-hidden="true" tabindex="-1" ');
+    }
+  }
+
+  /* ---------- Recadinhos ---------- */
+  const POR_VEZ = 6;
+  let mostrando = POR_VEZ, recados = [];
+  const CARD = 'margin:0;flex:0 1 320px;min-width:0;padding:30px 30px 26px;border-radius:6px 26px 6px 26px;background:linear-gradient(160deg,#F6EEDC,#E9DDC0);color:#1A2440;box-shadow:0 24px 50px rgba(0,0,0,0.4);display:flex;flex-direction:column;gap:14px';
+  const TILT = ['rotate(-2deg)', 'rotate(1.5deg) translateY(18px)', 'rotate(-1deg)', 'rotate(2deg)', 'rotate(-1.5deg) translateY(12px)', 'rotate(1deg)'];
+  const lista = $('mural-lista'), LISTA = lista.style.cssText;
+
+  function bilhete(x, i, mob) {
+    return '<figure style="' + CARD + ';transform:' + TILT[i % TILT.length] + (mob ? ';flex:0 0 78%;scroll-snap-align:center' : '') + '">' +
+      '<span aria-hidden="true" style="font-family:\'Playfair Display\',serif;font-size:64px;line-height:0.6;color:#C49A45">“</span>' +
+      '<blockquote style="margin:0;font-family:\'Playfair Display\',serif;font-style:italic;font-size:19px;line-height:1.5;overflow-wrap:anywhere">' + esc(x.recado) + '</blockquote>' +
+      '<figcaption style="font-family:\'Great Vibes\',cursive;font-size:32px;color:#1C3B78">' + esc(x.nome) +
+      (x.cidade ? ' <span style="font-family:Montserrat,sans-serif;font-size:13px;color:#5A6A8A">· ' + esc(x.cidade) + '</span>' : '') + '</figcaption></figure>';
+  }
+  function desenharMural() {
+    const mob = celular.matches;
+    if (!recados.length) {
+      lista.style.cssText = LISTA;
+      lista.innerHTML = '<p style="margin:0;font-family:\'Playfair Display\',serif;font-style:italic;font-size:20px;color:#C9D3E6">Seja o primeiro a deixar um recadinho para o Marcelo.</p>';
+      $('ver-mais').parentElement.style.display = 'none'; $('dica-arrastar').hidden = true; return;
+    }
+    lista.style.cssText = mob
+      ? 'display:flex;flex-wrap:nowrap;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:24px 11% 36px;margin:0 -24px;scrollbar-width:none'
+      : LISTA;
+    const vis = mob ? recados : recados.slice(0, mostrando);
+    lista.innerHTML = vis.map((x, i) => bilhete(x, i, mob)).join('');
+    $('ver-mais').parentElement.style.display = (mob || recados.length <= mostrando) ? 'none' : 'flex';
+    $('dica-arrastar').hidden = !mob || recados.length < 2;
+  }
+  async function carregarRecados() {
+    const [{ data }, { data: total }] = await Promise.all([
+      sb.from('recados').select('nome,cidade,recado,criado_em').eq('publico', true).eq('oculto', false).order('criado_em', { ascending: false }).limit(300),
+      sb.rpc('total_recados')
+    ]);
+    recados = data || [];
+    const n = Number(total) || 0;
+    $('contador').innerHTML = n
+      ? '<span style="font-family:\'Playfair Display\',serif;font-size:24px;letter-spacing:0;color:#FFFFFF">' + n + '</span>' + (n === 1 ? 'RECADO DE CARINHO' : 'RECADOS DE CARINHO')
+      : 'SEJA O PRIMEIRO A DEIXAR UM RECADO';
+    desenharMural();
+  }
+  $('ver-mais').addEventListener('click', () => { mostrando += POR_VEZ; desenharMural(); });
+  celular.addEventListener('change', desenharMural);
+
+  $('form-recado').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target, btn = f.querySelector('button[type=submit]'), ok = $('obrigado');
+    btn.disabled = true; btn.textContent = 'Enviando…';
+    const { error } = await sb.from('recados').insert({
+      nome: f.nome.value.trim().slice(0, 80), cidade: f.cidade.value.trim().slice(0, 80) || null,
+      recado: f.recado.value.trim().slice(0, 600), publico: f.publico.checked
+    });
+    btn.disabled = false; btn.textContent = 'Enviar recado';
+    ok.hidden = false;
+    if (error) { ok.textContent = 'Não foi possível enviar agora. Tente de novo em instantes.'; return; }
+    ok.textContent = 'Obrigado! Seu recadinho vai chegar até o Marcelo.';
+    f.reset(); carregarRecados();
+  });
+
+  carregarIrmaos();
+  carregarRecados();
+})();
