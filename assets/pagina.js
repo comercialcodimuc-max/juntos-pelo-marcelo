@@ -20,8 +20,14 @@
   async function carregarIrmaos() {
     const sec = $('artistas'), faixa = $('irmaos-faixa');
     const { data, error } = await sb.from('irmaos').select('id,nome,instagram,foto_path').eq('status', 'aprovado').order('decidido_em', { ascending: true });
-    if (error || !data || !data.length) { sec.style.display = 'none'; return; }
+    const mini = $('irmaos-mini');
+    if (error || !data || !data.length) { sec.style.display = 'none'; mini.style.display = 'none'; return; }
     sec.style.display = '';
+    const fotos = mini.firstElementChild;
+    fotos.innerHTML = data.slice(-5).reverse().map((p, k) => '<img src="' + sb.storage.from(JPM.bucket).getPublicUrl(p.foto_path).data.publicUrl + '" alt="" style="width:46px;height:46px;border-radius:50%;object-fit:cover;margin-left:' + (k ? '-12px' : '0') + ';box-shadow:0 0 0 2px #050E22,0 0 0 3.5px #E3C276">').join('');
+    mini.querySelector('strong').textContent = data.length === 1 ? '1 irmão de missão' : data.length + ' irmãos de missão';
+    mini.querySelector('strong').nextSibling.nextSibling.textContent = data.length === 1 ? 'está junto nesta corrente' : 'estão juntos nesta corrente';
+    mini.style.display = 'flex';
     const item = (p) => {
       const foto = sb.storage.from(JPM.bucket).getPublicUrl(p.foto_path).data.publicUrl;
       const insta = (p.instagram || '').replace(/^@/, '');
