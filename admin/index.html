@@ -55,7 +55,9 @@ body{margin:0;background:#071330;font-family:Montserrat,sans-serif;color:#fff}
 <div role="tablist" style="display:flex;flex-wrap:wrap;gap:10px">
 <button class="btn aba" role="tab" data-aba="pendente" aria-selected="true">Aguardando aprovação <span id="n-pendente"></span></button>
 <button class="btn aba" role="tab" data-aba="aprovado" aria-selected="false">Na faixa do site <span id="n-aprovado"></span></button>
+<button class="btn aba" role="tab" data-aba="revisar" aria-selected="false">Recadinhos para revisar <span id="n-revisar"></span></button>
 <button class="btn aba" role="tab" data-aba="recados" aria-selected="false">Todos os recadinhos <span id="n-recados"></span></button>
+<button class="btn aba" role="tab" data-aba="palavras" aria-selected="false">Palavras filtradas</button>
 </div>
 <div id="conteudo" style="display:flex;flex-direction:column;gap:12px"></div>
 </section>
@@ -69,7 +71,7 @@ body{margin:0;background:#071330;font-family:Montserrat,sans-serif;color:#fff}
   const $ = (id) => document.getElementById(id);
   const esc = (t) => { const d = document.createElement('div'); d.textContent = t || ''; return d.innerHTML; };
   const data = (s) => new Date(s).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-  let criando = false, aba = 'pendente', irmaos = [], recados = [];
+  let criando = false, aba = 'pendente', irmaos = [], recados = [], palavras = [];
 
   function mostrar(tela) { ['tela-login', 'tela-espera', 'tela-painel'].forEach((t) => { $(t).hidden = t !== tela; }); $('sair').hidden = tela === 'tela-login'; }
 
@@ -115,11 +117,13 @@ body{margin:0;background:#071330;font-family:Montserrat,sans-serif;color:#fff}
   }));
 
   async function carregar() {
-    const [a, b] = await Promise.all([
+    const [a, b, c] = await Promise.all([
       sb.from('irmaos').select('*').in('status', ['pendente', 'aprovado']).order('criado_em', { ascending: false }),
-      sb.from('recados').select('*').order('criado_em', { ascending: false }).limit(1000)
+      sb.from('recados').select('*').order('criado_em', { ascending: false }).limit(1000),
+      sb.from('palavras_filtradas').select('palavra').order('palavra')
     ]);
-    irmaos = a.data || []; recados = b.data || [];
+    irmaos = a.data || []; recados = b.data || []; palavras = c.data || [];
+    $('n-revisar').textContent = '(' + recados.filter((r) => r.revisar && !r.oculto).length + ')';
     $('n-pendente').textContent = '(' + irmaos.filter((x) => x.status === 'pendente').length + ')';
     $('n-aprovado').textContent = '(' + irmaos.filter((x) => x.status === 'aprovado').length + ')';
     $('n-recados').textContent = '(' + recados.length + ')';
@@ -130,12 +134,39 @@ body{margin:0;background:#071330;font-family:Montserrat,sans-serif;color:#fff}
 
   function desenhar() {
     const c = $('conteudo');
+    if (aba === 'revisar') {
+      const lista = recados.filter((r) => r.revisar && !r.oculto);
+      if (!lista.length) { c.innerHTML = '<p class="vazio">Nenhum recadinho para revisar. 🙏</p>'; return; }
+      c.innerHTML = '<p style="margin:0;font-size:14px;color:#9FB2D6">Estes recadinhos foram segurados pelo filtro automático (palavra filtrada ou link). Eles não aparecem no mural até alguém liberar.</p>' +
+        lista.map((r) => '<div class="card"><div class="info"><span style="font-size:16px;line-height:1.5;color:#E6ECF7">' + esc(r.recado) + '</span>' +
+          '<span style="font-size:13px;color:#E3C276">' + esc(r.nome) + (r.cidade ? ' · ' + esc(r.cidade) : '') + ' <span style="color:#8FA3C8">· ' + data(r.criado_em) + '</span></span>' +
+          '<span><span class="tag" style="background:#6B4A1F">' + esc(r.motivo || 'Filtro') + '</span></span></div>' +
+          '<div class="acoes"><button class="btn cinza" data-rev="' + r.id + '" data-acao="apagar">Apagar</button><button class="btn ouro" data-rev="' + r.id + '" data-acao="liberar">Liberar</button></div></div>').join('');
+      c.querySelectorAll('[data-rev]').forEach((b) => b.addEventListener('click', async () => {
+        b.disabled = true;
+        if (b.dataset.acao === 'liberar') await sb.from('recados').update({ revisar: false }).eq('id', b.dataset.rev);
+        else if (confirm('Apagar este recadinho para sempre?')) await sb.from('recados').delete().eq('id', b.dataset.rev);
+        carregar();
+      }));
+      return;
+    }
+    if (aba === 'palavras') {
+      c.innerHTML = '<p style="margin:0;font-size:14px;color:#9FB2D6">Recadinhos com estas palavras (ou com links) vão para “Para revisar” em vez de aparecer direto no mural. Pode ser o começo da palavra: “caralh” pega todas as variações.</p>' +
+        '<form id="form-palavra" style="display:flex;gap:10px;flex-wrap:wrap"><label class="campo" style="flex:1 1 240px">NOVA PALAVRA<input name="p" required minlength="2" maxlength="40"></label><button class="btn ouro" style="align-self:flex-end">Adicionar</button></form>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px">' + palavras.map((p) => '<button class="btn cinza" style="min-height:38px;padding:0 14px" data-pal="' + esc(p.palavra) + '" title="Remover">' + esc(p.palavra) + ' ✕</button>').join('') + '</div>';
+      $('form-palavra').addEventListener('submit', async (e) => { e.preventDefault(); const v = e.target.p.value.trim().toLowerCase(); if (v) await sb.from('palavras_filtradas').insert({ palavra: v }); carregar(); });
+      c.querySelectorAll('[data-pal]').forEach((b) => b.addEventListener('click', async () => {
+        if (!confirm('Remover “' + b.dataset.pal + '” do filtro?')) return;
+        await sb.from('palavras_filtradas').delete().eq('palavra', b.dataset.pal); carregar();
+      }));
+      return;
+    }
     if (aba === 'recados') {
       if (!recados.length) { c.innerHTML = '<p class="vazio">Nenhum recadinho ainda.</p>'; return; }
       c.innerHTML = '<p style="margin:0;font-size:14px;color:#9FB2D6">Aqui aparecem todos os recadinhos, inclusive os que a pessoa não liberou para o mural. Use “Ocultar” para tirar um recado do mural.</p>' +
         recados.map((r) => '<div class="card"><div class="info"><span style="font-size:16px;line-height:1.5;color:#E6ECF7">' + esc(r.recado) + '</span>' +
           '<span style="font-size:13px;color:#E3C276">' + esc(r.nome) + (r.cidade ? ' · ' + esc(r.cidade) : '') + ' <span style="color:#8FA3C8">· ' + data(r.criado_em) + '</span></span>' +
-          '<span>' + (r.oculto ? '<span class="tag" style="background:#5A2F2F">Oculto</span>' : r.publico ? '<span class="tag" style="background:#2F6B5A">No mural</span>' : '<span class="tag" style="background:#3D3D8F">Só para o Marcelo</span>') + '</span></div>' +
+          '<span>' + (r.oculto ? '<span class="tag" style="background:#5A2F2F">Oculto</span>' : r.revisar ? '<span class="tag" style="background:#6B4A1F">Para revisar</span>' : r.publico ? '<span class="tag" style="background:#2F6B5A">No mural</span>' : '<span class="tag" style="background:#3D3D8F">Só para o Marcelo</span>') + '</span></div>' +
           (r.publico ? '<div class="acoes"><button class="btn cinza" data-recado="' + r.id + '" data-oculto="' + (!r.oculto) + '">' + (r.oculto ? 'Mostrar no mural' : 'Ocultar') + '</button></div>' : '') + '</div>').join('');
       c.querySelectorAll('[data-recado]').forEach((b) => b.addEventListener('click', async () => {
         b.disabled = true; await sb.from('recados').update({ oculto: b.dataset.oculto === 'true' }).eq('id', b.dataset.recado); carregar();

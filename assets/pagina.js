@@ -95,9 +95,14 @@
   $('ver-mais').addEventListener('click', () => { mostrando += POR_VEZ; desenharMural(); });
   celular.addEventListener('change', desenharMural);
 
+  const pote = document.createElement('input');
+  pote.type = 'text'; pote.name = 'site_web'; pote.tabIndex = -1; pote.autocomplete = 'off'; pote.setAttribute('aria-hidden', 'true');
+  pote.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0';
+  $('form-recado').appendChild(pote);
   $('form-recado').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target, btn = f.querySelector('button[type=submit]'), ok = $('obrigado');
+    if (pote.value) { ok.hidden = false; ok.textContent = 'Obrigado! Seu recadinho vai chegar até o Marcelo.'; f.reset(); return; }
     btn.disabled = true; btn.textContent = 'Enviando…';
     const { error } = await sb.from('recados').insert({
       nome: f.nome.value.trim().slice(0, 80), cidade: f.cidade.value.trim().slice(0, 80) || null,
@@ -105,7 +110,7 @@
     });
     btn.disabled = false; btn.textContent = 'Enviar recado';
     ok.hidden = false;
-    if (error) { ok.textContent = 'Não foi possível enviar agora. Tente de novo em instantes.'; return; }
+    if (error) { ok.textContent = /muitos recados/.test(error.message || '') ? 'Você enviou vários recadinhos seguidos. Espere alguns minutos e tente de novo.' : 'Não foi possível enviar agora. Tente de novo em instantes.'; return; }
     ok.textContent = 'Obrigado! Seu recadinho vai chegar até o Marcelo.';
     f.reset(); carregarRecados();
   });
