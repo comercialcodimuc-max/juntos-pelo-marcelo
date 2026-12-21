@@ -52,6 +52,11 @@ body{margin:0;background:#071330;font-family:Montserrat,sans-serif;color:#fff}
 
 <!-- PAINEL -->
 <section id="tela-painel" hidden style="display:flex;flex-direction:column;gap:20px">
+<div id="aviso-novo" hidden role="status" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-radius:16px;background:linear-gradient(180deg,#F0D48E,#D4AB55);color:#0A1734;font-weight:600">
+<span id="aviso-texto"></span>
+<span style="display:flex;gap:8px"><button class="btn" id="aviso-ver" style="border-color:#0A1734;color:#0A1734">Ver agora</button><button class="btn" id="aviso-fechar" style="border:0;color:#0A1734" aria-label="Fechar aviso">✕</button></span>
+</div>
+<button class="btn" id="ativar-notif" hidden style="align-self:flex-start;border:0;min-height:40px;padding:0;font-weight:500;text-decoration:underline">Receber notificação do navegador quando chegar alguém novo</button>
 <div style="padding:22px 24px;border-radius:20px;background:linear-gradient(135deg,#0E2A5C,#0A1D44);box-shadow:inset 0 0 0 1px rgba(227,194,118,.55);display:flex;flex-direction:column;gap:12px">
 <strong style="font-size:13px;letter-spacing:.3em;color:#E3C276">LINK DE CONVITE PARA OS IRMÃOS DE MISSÃO</strong>
 <span style="font-size:14px;color:#C9D3E6;line-height:1.5">Mande este link para quem você quer convidar. A pessoa envia a foto e o nome, e aparece aqui em “Aguardando aprovação”.</span>
@@ -89,7 +94,7 @@ body{margin:0;background:#071330;font-family:Montserrat,sans-serif;color:#fff}
     if (!session) { mostrar('tela-login'); return; }
     const { data: admin } = await sb.rpc('is_admin');
     if (!admin) { $('email-espera').textContent = session.user.email; mostrar('tela-espera'); return; }
-    mostrar('tela-painel'); carregar();
+    mostrar('tela-painel'); painelAtivo = true; carregar(); verificar();
   }
 
   $('alternar').addEventListener('click', () => {
@@ -136,6 +141,7 @@ body{margin:0;background:#071330;font-family:Montserrat,sans-serif;color:#fff}
     $('n-pendente').textContent = '(' + irmaos.filter((x) => x.status === 'pendente').length + ')';
     $('n-aprovado').textContent = '(' + irmaos.filter((x) => x.status === 'aprovado').length + ')';
     $('n-recados').textContent = '(' + recados.length + ')';
+    atualizarTitulo();
     desenhar();
   }
 
@@ -198,6 +204,40 @@ body{margin:0;background:#071330;font-family:Montserrat,sans-serif;color:#fff}
       carregar();
     }));
   }
+
+  /* ---------- Avisos de novos cadastros ---------- */
+  let conhecidos = null, painelAtivo = false;
+  const TITULO = document.title;
+  function atualizarTitulo() {
+    const n = irmaos.filter((x) => x.status === 'pendente').length + recados.filter((r) => r.revisar && !r.oculto).length;
+    document.title = (n ? '(' + n + ') ' : '') + TITULO;
+  }
+  function avisar(novos) {
+    const nomes = novos.map((x) => x.nome);
+    const txt = novos.length === 1 ? nomes[0] + ' enviou a foto e está aguardando aprovação.' : novos.length + ' novos irmãos de missão aguardando aprovação: ' + nomes.slice(0, 3).join(', ') + (nomes.length > 3 ? '…' : '') + '.';
+    $('aviso-texto').textContent = '🔔 ' + txt; $('aviso-novo').hidden = false;
+    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+      try { new Notification('Juntos pelo Marcelo', { body: txt }); } catch (e) {}
+    }
+  }
+  async function verificar() {
+    if (!painelAtivo) return;
+    const { data } = await sb.from('irmaos').select('id,nome').eq('status', 'pendente');
+    if (!data) return;
+    if (conhecidos) {
+      const novos = data.filter((x) => !conhecidos.has(x.id));
+      if (novos.length) { avisar(novos); carregar(); }
+    }
+    conhecidos = new Set(data.map((x) => x.id));
+  }
+  $('aviso-fechar').addEventListener('click', () => { $('aviso-novo').hidden = true; });
+  $('aviso-ver').addEventListener('click', () => { $('aviso-novo').hidden = true; document.querySelector('.aba[data-aba="pendente"]').click(); window.scrollTo(0, 0); });
+  if ('Notification' in window && Notification.permission === 'default') {
+    $('ativar-notif').hidden = false;
+    $('ativar-notif').addEventListener('click', async () => { await Notification.requestPermission(); $('ativar-notif').hidden = true; });
+  }
+  setInterval(verificar, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) verificar(); });
 
   const LINK = location.origin + '/convite-irmaos';
   $('link-convite').textContent = LINK;
