@@ -29,7 +29,8 @@
     let destaque;
     if (n === 1) destaque = nomes[0];
     else if (n === 2) destaque = nomes[0] + ' e ' + nomes[1];
-    else destaque = nomes[0] + ', ' + nomes[1] + ' e mais ' + (n - 2) + (n - 2 === 1 ? ' irmão de missão' : ' irmãos de missão');
+    else if (n === 3) destaque = nomes[0] + ', ' + nomes[1] + ' e ' + nomes[2];
+    else destaque = nomes[0] + ', ' + nomes[1] + ', ' + nomes[2] + ' e outros irmãos de missão';
     mini.querySelector('strong').textContent = destaque;
     mini.querySelector('strong').nextSibling.nextSibling.textContent = n === 1 ? 'está junto nesta corrente' : 'estão juntos nesta corrente';
     [...fotos.querySelectorAll('img')].forEach((im, k) => { im.alt = nomes[k] || ''; im.title = nomes[k] || ''; });
