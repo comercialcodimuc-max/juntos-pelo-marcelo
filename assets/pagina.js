@@ -25,8 +25,14 @@
     sec.style.display = '';
     const fotos = mini.firstElementChild;
     fotos.innerHTML = data.slice(-5).reverse().map((p, k) => '<img src="' + sb.storage.from(JPM.bucket).getPublicUrl(p.foto_path).data.publicUrl + '" alt="" style="width:46px;height:46px;border-radius:50%;object-fit:cover;margin-left:' + (k ? '-12px' : '0') + ';box-shadow:0 0 0 2px #050E22,0 0 0 3.5px #E3C276">').join('');
-    mini.querySelector('strong').textContent = data.length === 1 ? '1 irmão de missão' : data.length + ' irmãos de missão';
-    mini.querySelector('strong').nextSibling.nextSibling.textContent = data.length === 1 ? 'está junto nesta corrente' : 'estão juntos nesta corrente';
+    const recentes = data.slice().reverse(), nomes = recentes.map((p) => p.nome), n = nomes.length;
+    let destaque;
+    if (n === 1) destaque = nomes[0];
+    else if (n === 2) destaque = nomes[0] + ' e ' + nomes[1];
+    else destaque = nomes[0] + ', ' + nomes[1] + ' e mais ' + (n - 2) + (n - 2 === 1 ? ' irmão de missão' : ' irmãos de missão');
+    mini.querySelector('strong').textContent = destaque;
+    mini.querySelector('strong').nextSibling.nextSibling.textContent = n === 1 ? 'está junto nesta corrente' : 'estão juntos nesta corrente';
+    [...fotos.querySelectorAll('img')].forEach((im, k) => { im.alt = nomes[k] || ''; im.title = nomes[k] || ''; });
     mini.style.display = 'flex';
     const item = (p) => {
       const foto = sb.storage.from(JPM.bucket).getPublicUrl(p.foto_path).data.publicUrl;
