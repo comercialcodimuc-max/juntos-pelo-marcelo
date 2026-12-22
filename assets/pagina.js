@@ -61,16 +61,19 @@
   /* ---------- Recadinhos ---------- */
   const POR_VEZ = 6;
   let mostrando = POR_VEZ, recados = [];
-  const CARD = 'margin:0;flex:0 1 320px;min-width:0;padding:30px 30px 26px;border-radius:6px 26px 6px 26px;background:linear-gradient(160deg,#F6EEDC,#E9DDC0);color:#1A2440;box-shadow:0 24px 50px rgba(0,0,0,0.4);display:flex;flex-direction:column;gap:14px';
+  const CARD = 'box-sizing:border-box;min-width:0;padding:22px 24px 18px;border-radius:6px 22px 6px 22px;background:linear-gradient(160deg,#F6EEDC,#E9DDC0);color:#1A2440;box-shadow:0 18px 40px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:8px';
+  const MURAL = 'column-width:300px;column-gap:26px;max-width:1100px;margin:0 auto;width:100%';
   const TILT = ['rotate(-2deg)', 'rotate(1.5deg) translateY(18px)', 'rotate(-1deg)', 'rotate(2deg)', 'rotate(-1.5deg) translateY(12px)', 'rotate(1deg)'];
   const lista = $('mural-lista'), LISTA = lista.style.cssText;
 
   function bilhete(x, i, mob) {
-    return '<figure style="' + CARD + ';transform:' + TILT[i % TILT.length] + (mob ? ';flex:0 0 78%;scroll-snap-align:center' : '') + '">' +
-      '<span aria-hidden="true" style="font-family:\'Playfair Display\',serif;font-size:64px;line-height:0.6;color:#C49A45">“</span>' +
-      '<blockquote style="margin:0;font-family:\'Playfair Display\',serif;font-style:italic;font-size:19px;line-height:1.5;overflow-wrap:anywhere">' + esc(x.recado) + '</blockquote>' +
-      '<figcaption style="font-family:\'Great Vibes\',cursive;font-size:32px;color:#1C3B78">' + esc(x.nome) +
-      (x.cidade ? ' <span style="font-family:Montserrat,sans-serif;font-size:13px;color:#5A6A8A">· ' + esc(x.cidade) + '</span>' : '') + '</figcaption></figure>';
+    const tilt = ['rotate(-1.2deg)', 'rotate(0.9deg)', 'rotate(-0.6deg)', 'rotate(1.2deg)', 'rotate(-0.9deg)', 'rotate(0.6deg)'][i % 6];
+    const lugar = mob ? 'margin:0;flex:0 0 78%;scroll-snap-align:center' : 'margin:0 0 22px;width:100%;display:inline-flex;break-inside:avoid';
+    return '<figure style="' + CARD + ';' + lugar + ';transform:' + tilt + '">' +
+      '<span aria-hidden="true" style="font-family:\'Playfair Display\',serif;font-size:44px;line-height:0.5;height:18px;color:#C49A45">“</span>' +
+      '<blockquote style="margin:0;font-family:\'Playfair Display\',serif;font-style:italic;font-size:17px;line-height:1.5;overflow-wrap:anywhere">' + esc(x.recado) + '</blockquote>' +
+      '<figcaption style="display:flex;flex-direction:column;gap:0;margin-top:2px"><span style="font-family:\'Great Vibes\',cursive;font-size:28px;line-height:1.15;color:#1C3B78">' + esc(x.nome) + '</span>' +
+      (x.cidade ? '<span style="font-family:Montserrat,sans-serif;font-size:12px;color:#5A6A8A">' + esc(x.cidade) + '</span>' : '') + '</figcaption></figure>';
   }
   function desenharMural() {
     const mob = celular.matches;
@@ -81,7 +84,7 @@
     }
     lista.style.cssText = mob
       ? 'display:flex;flex-wrap:nowrap;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:24px 11% 36px;margin:0 -24px;scrollbar-width:none'
-      : LISTA;
+      : MURAL;
     const vis = mob ? recados : recados.slice(0, mostrando);
     lista.innerHTML = vis.map((x, i) => bilhete(x, i, mob)).join('');
     $('ver-mais').parentElement.style.display = (mob || recados.length <= mostrando) ? 'none' : 'flex';
