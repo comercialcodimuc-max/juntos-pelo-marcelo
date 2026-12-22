@@ -68,7 +68,7 @@
 
   function bilhete(x, i, mob) {
     const tilt = ['rotate(-1.2deg)', 'rotate(0.9deg)', 'rotate(-0.6deg)', 'rotate(1.2deg)', 'rotate(-0.9deg)', 'rotate(0.6deg)'][i % 6];
-    const lugar = mob ? 'margin:0;flex:0 0 78%;scroll-snap-align:center' : 'margin:0 0 22px;width:100%;display:inline-flex;break-inside:avoid';
+    const lugar = mob ? 'margin:0;flex:0 0 78%;scroll-snap-align:center' : 'margin:0 0 22px';
     return '<figure style="' + CARD + ';' + lugar + ';transform:' + tilt + '">' +
       '<span aria-hidden="true" style="font-family:\'Playfair Display\',serif;font-size:44px;line-height:0.5;height:18px;color:#C49A45">“</span>' +
       '<blockquote style="margin:0;font-family:\'Playfair Display\',serif;font-style:italic;font-size:17px;line-height:1.5;overflow-wrap:anywhere">' + esc(x.recado) + '</blockquote>' +
@@ -86,7 +86,19 @@
       ? 'display:flex;flex-wrap:nowrap;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:24px 11% 36px;margin:0 -24px;scrollbar-width:none'
       : MURAL;
     const vis = mob ? recados : recados.slice(0, mostrando);
-    lista.innerHTML = vis.map((x, i) => bilhete(x, i, mob)).join('');
+    if (mob) {
+      lista.innerHTML = vis.map((x, i) => bilhete(x, i, mob)).join('');
+    } else {
+      const cols = Math.max(1, Math.min(3, vis.length, Math.floor((lista.parentElement.clientWidth + 26) / 326)));
+      const colunas = Array.from({ length: cols }, () => ({ h: 0, html: '' }));
+      vis.forEach((x, i) => {
+        const c = colunas.reduce((m, k) => (k.h < m.h ? k : m), colunas[0]);
+        c.html += bilhete(x, i, false);
+        c.h += 140 + (x.recado || '').length * 0.9 + (x.cidade || '').length * 0.3;
+      });
+      lista.style.cssText = 'display:flex;justify-content:center;align-items:flex-start;gap:26px;width:100%;max-width:1100px;margin:0 auto';
+      lista.innerHTML = colunas.map((c) => '<div style="flex:0 1 340px;min-width:0;display:flex;flex-direction:column">' + c.html + '</div>').join('');
+    }
     $('ver-mais').parentElement.style.display = (mob || recados.length <= mostrando) ? 'none' : 'flex';
     $('dica-arrastar').hidden = !mob || recados.length < 2;
   }
